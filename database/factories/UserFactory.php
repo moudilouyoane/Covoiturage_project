@@ -12,34 +12,46 @@ use Illuminate\Support\Str;
  */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
     protected static ?string $password;
 
-    /**
-     * Define the model's default state.
-     *
-     * @return array<string, mixed>
-     */
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
+            'nom' => fake()->lastName(),
+            'prenom' => fake()->firstName(),
+            'date_naissance' => fake()->dateTimeBetween('-60 years', '-18 years')->format('Y-m-d'),
+            'sexe' => fake()->randomElement(['homme', 'femme']),
+            'telephone' => '+22177'.fake()->unique()->numerify('#######'),
+            'adresse' => 'Thiès',
             'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            'role' => 'voyageur',
             'remember_token' => Str::random(10),
         ];
     }
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
-    public function unverified(): static
+    /** Voyageur complet : compte, profil et wallet. */
+    public function voyageur(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
-        ]);
+        return $this->state(['role' => 'voyageur'])
+            ->afterCreating(function (User $user) {
+                $user->profilVoyageur()->create();
+                $user->wallet()->create();
+            });
+    }
+
+    /** Convoyeur complet : compte, profil, véhicule et wallet. */
+    public function convoyeur(): static
+    {
+        return $this->state(['role' => 'convoyeur'])
+            ->afterCreating(function (User $user) {
+                $user->profilConvoyeur()->create(['lieu_depart' => 'Thiès']);
+                $user->vehicules()->create([
+                    'marque' => 'Toyota',
+                    'nb_places_max' => 4,
+                    'climatisation' => true,
+                ]);
+                $user->wallet()->create();
+            });
     }
 }
